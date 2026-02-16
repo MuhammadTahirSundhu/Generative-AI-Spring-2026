@@ -6,7 +6,7 @@ A collection of three deep-learning projects exploring sequence-to-sequence tran
 |---|-------|---------|---------------|
 | **Q1** | [Neural Machine Translation](Q1-Neural-Machine-Translation/) | English–Urdu parallel corpus | Vanilla RNN Seq2Seq |
 | **Q2** | [Denoising Autoencoder](Q2-Denoising-Autoencoder/) | *(see notebook)* | Convolutional Autoencoder |
-| **Q3** | [Variational Autoencoder](Q3/) | Fashion-MNIST | VAE with latent-dim study |
+| **Q3** | [Variational Autoencoder](Q3-Variational-Autoencoder/) | Fashion-MNIST | VAE with latent-dim study |
 
 ---
 
@@ -32,7 +32,7 @@ Assignment#01/
 │   ├── Q2_Report.pdf                ← compiled report
 │   └── prompts.txt
 │
-└── Q3/  (Variational Autoencoder)
+└── Q3-Variational-Autoencoder/
     ├── README.md
     ├── notebook.ipynb               ← full experiment notebook  (run on Kaggle GPU)
     ├── report.tex                   ← LNCS LaTeX report source

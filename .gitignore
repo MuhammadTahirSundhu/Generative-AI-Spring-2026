@@ -1,0 +1,39 @@
+# Data directories (downloaded at runtime)
+**/data/
+**/FashionMNIST/
+
+# Model checkpoints (too large for GitHub)
+*.pt
+*.pth
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+*.nav
+*.snm
+
+# Environment
+.env
+*.egg-info/

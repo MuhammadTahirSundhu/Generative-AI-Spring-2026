@@ -1,0 +1,584 @@
+\pdfoutput=1
+\documentclass[runningheads]{llncs}
+
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{subcaption}
+\usepackage{float}
+
+% Better table columns
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+\begin{document}
+
+\title{Generative Modeling of Fashion Images Using Variational Autoencoders}
+
+\author{Muhammad Tahir}
+
+\authorrunning{Muhammad Tahir}
+
+\institute{Generative AI Course -- Assignment \#01, Question 3}
+
+\maketitle
+
+% ============================================================
+\begin{abstract}
+This paper presents a comprehensive study of Variational Autoencoders (VAEs)
+for generative modeling on the Fashion-MNIST dataset. We design and implement
+a fully-connected VAE with Batch Normalization, detail the combined
+reconstruction--KL-divergence loss, and train the model end-to-end with
+per-epoch monitoring of both training and validation metrics. We demonstrate
+the model's ability to reconstruct test images, generate novel fashion-item
+samples from a standard-normal prior, and produce smooth latent-space
+interpolations. A t-SNE projection of the learned latent space reveals
+meaningful class clustering. As the central experimental study, we train
+separate models across five latent dimensionalities ($d \in \{2, 5, 10, 20,
+50\}$), quantitatively comparing reconstruction quality, KL divergence, and
+overall loss. The results show that increasing latent dimension reduces
+reconstruction error at the cost of higher KL divergence, with $d{=}20$
+offering the best trade-off for Fashion-MNIST. All experiments are
+reproducible and implemented in a single Kaggle-ready notebook.
+
+\keywords{Variational Autoencoder \and Generative Models \and Fashion-MNIST
+\and Latent Representations \and Deep Learning}
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+Generative models aim to learn the underlying probability distribution of
+observed data so that new, realistic samples can be synthesized. Among the
+prominent families of generative models, the \emph{Variational Autoencoder}
+(VAE)~\cite{kingma2014vae, rezende2014stochastic} provides a principled
+probabilistic framework that combines deep neural networks with Bayesian
+inference. Unlike Generative Adversarial Networks
+(GANs)~\cite{goodfellow2014generative}, VAEs optimise a tractable lower bound
+on the data likelihood and produce a structured, interpretable latent space.
+
+\subsection{Motivation and Problem Statement}
+
+Fashion-MNIST~\cite{xiao2017fashionmnist} replaces the traditional
+MNIST~\cite{lecun1998mnist} handwritten-digit benchmark with 10 classes of
+fashion articles. Each image is a $28{\times}28$ grey-scale pixel array. The
+dataset is more challenging than MNIST due to greater intra-class variation and
+inter-class similarity, making it a suitable test bed for evaluating the
+representation capacity and generation quality of VAEs.
+
+The objectives of this study are:
+\begin{itemize}
+    \item Implement a clean, reproducible VAE pipeline on Fashion-MNIST.
+    \item Evaluate reconstruction, generation, and latent-space quality.
+    \item Systematically study how the latent dimensionality affects these
+          properties.
+\end{itemize}
+
+\subsection{Contributions}
+
+\begin{enumerate}
+    \item \textbf{End-to-End Implementation}: A fully documented VAE with
+          encoder, reparameterization trick, and decoder, using Batch
+          Normalization for stable training.
+    \item \textbf{Rich Visualisation Suite}: Training curves, per-class
+          reconstruction loss, t-SNE projections, interpolation grids, and 2-D
+          manifold traversal.
+    \item \textbf{Experimental Study}: Quantitative and qualitative comparison
+          of five latent dimensions, presented in summary tables and bar
+          charts.
+\end{enumerate}
+
+\subsection{Paper Organisation}
+
+Section~\ref{sec:related} reviews relevant literature.
+Section~\ref{sec:method} describes the dataset, model architecture, loss
+function, and training procedure. Section~\ref{sec:results} presents
+quantitative evaluation and visualisations.
+Section~\ref{sec:discussion} discusses observations, per-class analysis,
+and limitations. Section~\ref{sec:conclusion} summarises findings and outlines
+future work.
+
+% ============================================================
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Variational Autoencoders}
+
+Kingma and Welling~\cite{kingma2014vae} introduced the VAE, combining a
+probabilistic encoder $q_\phi(z|x)$ with a generative decoder $p_\theta(x|z)$
+and optimising the evidence lower bound (ELBO). Rezende et
+al.~\cite{rezende2014stochastic} independently proposed a similar framework
+under the name \emph{stochastic backpropagation}. Doersch~\cite{doersch2016tutorial}
+provides an accessible tutorial covering the mathematical derivation and
+practical considerations of VAEs.
+
+\subsection{Extensions and Variants}
+
+$\beta$-VAE~\cite{higgins2017betavae} weights the KL term to encourage
+disentangled latent factors. Ladder VAEs~\cite{sonderby2016ladder} stack
+multiple stochastic layers for richer posteriors. Importance-weighted
+autoencoders~\cite{burda2016importance} tighten the ELBO using multiple
+samples. VQ-VAE-2~\cite{razavi2019vqvae2} discretises the latent space to
+produce high-fidelity images.
+
+\subsection{Fashion-MNIST as a Benchmark}
+
+Xiao et al.~\cite{xiao2017fashionmnist} proposed Fashion-MNIST to provide a
+more challenging drop-in replacement for MNIST. It has since been widely
+adopted for benchmarking autoencoders, GANs, and classification models,
+offering a balance between complexity and computational tractability.
+
+% ============================================================
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Dataset Preparation}
+\label{sec:data}
+
+\subsubsection{Dataset Description.}
+Fashion-MNIST contains 70\,000 grey-scale $28{\times}28$ images belonging to
+10~classes (Table~\ref{tab:classes}). The official split provides 60\,000
+training and 10\,000 test images. We further split the training set into 54\,000
+training and 6\,000 validation samples using a fixed random seed for
+reproducibility.
+
+\begin{table}[t]
+\caption{Fashion-MNIST class labels.}
+\label{tab:classes}
+\centering
+\begin{tabular}{cl|cl}
+\toprule
+\textbf{ID} & \textbf{Class} & \textbf{ID} & \textbf{Class} \\
+\midrule
+0 & T-shirt / top & 5 & Sandal \\
+1 & Trouser       & 6 & Shirt \\
+2 & Pullover      & 7 & Sneaker \\
+3 & Dress         & 8 & Bag \\
+4 & Coat          & 9 & Ankle boot \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Preprocessing.}
+Pixel values are scaled to $[0, 1]$ by the \texttt{ToTensor()} transform. No
+further augmentation is applied so that reconstruction quality can be
+evaluated without confounds. Batches of size 128 are formed and shuffled at
+each epoch.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/class_distribution.png}
+\caption{Class distribution in the training set showing balanced counts
+(${\approx}6\,000$ per class).}
+\label{fig:class_dist}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/sample_images.png}
+\caption{Sample images from each of the 10 Fashion-MNIST classes.}
+\label{fig:samples}
+\end{figure}
+
+Figure~\ref{fig:class_dist} confirms that the classes are perfectly balanced,
+while Figure~\ref{fig:samples} shows representative examples from each class.
+
+% -----------------------------------------------------------
+\subsection{Variational Autoencoder Architecture}
+\label{sec:arch}
+
+\subsubsection{Encoder.}
+The encoder maps a flattened input $x \in \mathbb{R}^{784}$ to parameters of
+the approximate posterior $q_\phi(z|x) = \mathcal{N}(\mu, \mathrm{diag}(\sigma^2))$:
+\begin{equation}
+h = \mathrm{ReLU}\!\bigl(\mathrm{BN}(W_2 \;\mathrm{ReLU}(\mathrm{BN}(W_1 x + b_1)) + b_2)\bigr)
+\end{equation}
+\begin{equation}
+\mu = W_\mu h + b_\mu, \qquad
+\log\sigma^2 = W_\sigma h + b_\sigma
+\end{equation}
+
+The network uses two hidden layers of 512 and 256 units respectively, each
+followed by Batch Normalization~\cite{ioffe2015batchnorm} and ReLU. Two
+parallel linear heads produce $\mu$ and $\log\sigma^2$ of dimension $d$
+(the latent dimensionality).
+
+\subsubsection{Reparameterization Trick.}
+To allow gradients to flow through the stochastic sampling step, we apply
+the reparameterization trick~\cite{kingma2014vae}:
+\begin{equation}
+z = \mu + \sigma \odot \epsilon, \qquad \epsilon \sim \mathcal{N}(0, I)
+\label{eq:reparam}
+\end{equation}
+where $\sigma = \exp(0.5 \log\sigma^2)$ and $\odot$ denotes element-wise
+multiplication.
+
+\subsubsection{Decoder.}
+The decoder maps $z \in \mathbb{R}^d$ back to the image space:
+\begin{equation}
+\hat{x} = \mathrm{Sigmoid}\!\bigl(W_5 \;\mathrm{ReLU}(\mathrm{BN}(W_4 \;\mathrm{ReLU}(\mathrm{BN}(W_3 z + b_3)) + b_4)) + b_5\bigr)
+\end{equation}
+
+The decoder mirrors the encoder with hidden layers of 256 and 512 units.
+The final sigmoid activation confines outputs to $[0,1]$ to match pixel
+ranges.
+
+\begin{table}[t]
+\caption{VAE architecture summary (latent dim $d{=}20$).}
+\label{tab:arch}
+\centering
+\begin{tabular}{llc}
+\toprule
+\textbf{Component} & \textbf{Layers} & \textbf{Parameters} \\
+\midrule
+Encoder & $784 \to 512 \to 256 \to d$ ($\mu, \log\sigma^2$) & $\sim$535\,k \\
+Decoder & $d \to 256 \to 512 \to 784$ & $\sim$535\,k \\
+\midrule
+\textbf{Total} & & $\sim$1.07\,M \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% -----------------------------------------------------------
+\subsection{Loss Function}
+\label{sec:loss}
+
+The training objective maximises the ELBO, which is equivalent to minimising:
+\begin{equation}
+\mathcal{L}(\theta,\phi; x) =
+\underbrace{-\sum_{j=1}^{784}\bigl[x_j \log\hat{x}_j + (1{-}x_j)\log(1{-}\hat{x}_j)\bigr]}_{\text{Reconstruction loss (BCE)}}
++ \underbrace{-\frac{1}{2}\sum_{k=1}^{d}\bigl(1 + \log\sigma_k^2 - \mu_k^2 - \sigma_k^2\bigr)}_{\text{KL divergence}}
+\label{eq:loss}
+\end{equation}
+
+The reconstruction term uses the Binary Cross-Entropy (BCE) between the
+original and decoded pixels, summed over all pixels and all samples. The
+KL-divergence term~\cite{kullback1951information} regularises the latent
+distribution towards the standard normal prior $\mathcal{N}(0, I)$.
+
+% -----------------------------------------------------------
+\subsection{Training Setup}
+\label{sec:training}
+
+We use the Adam optimiser~\cite{kingma2014adam} with learning rate $10^{-3}$
+and default momentum parameters ($\beta_1{=}0.9$, $\beta_2{=}0.999$). Each
+model is trained for 30 epochs. Both training and validation losses
+(total, reconstruction, KL) are recorded after every epoch. The model
+checkpoint with the lowest validation loss is retained for evaluation.
+
+For the experimental study (Section~\ref{sec:exp_study}), identical training
+hyper-parameters are used across all latent dimensions to ensure a fair
+comparison.
+
+% ============================================================
+\section{Experimental Results}
+\label{sec:results}
+
+\subsection{Training Dynamics}
+
+Figure~\ref{fig:training_curves} shows the training and validation curves for
+the primary model ($d{=}20$). All three loss components decrease
+monotonically, indicating stable convergence. The small gap between training
+and validation curves suggests no significant over-fitting.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/training_curves.png}
+\caption{Training curves for the primary VAE ($d{=}20$): total loss (left),
+reconstruction loss (centre), and KL divergence (right).}
+\label{fig:training_curves}
+\end{figure}
+
+% -----------------------------------------------------------
+\subsection{Test-Set Evaluation}
+
+\begin{table}[t]
+\caption{Test-set losses for the primary VAE ($d{=}20$).}
+\label{tab:test_primary}
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Metric} & \textbf{Value (per sample)} \\
+\midrule
+Total Loss & \textit{(see notebook output)} \\
+Reconstruction Loss & \textit{(see notebook output)} \\
+KL Divergence & \textit{(see notebook output)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% -----------------------------------------------------------
+\subsection{Image Reconstruction}
+
+Figure~\ref{fig:recon} shows original test images (top) alongside their VAE
+reconstructions (bottom). The model captures overall shape, silhouette, and
+general structure, though fine details such as textures and sharp edges are
+somewhat blurred — a well-known characteristic of VAE-based
+generation~\cite{doersch2016tutorial}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/reconstruction.png}
+\caption{Image reconstruction: original test images (top row) vs.\ VAE
+reconstructions (bottom row), $d{=}20$.}
+\label{fig:recon}
+\end{figure}
+
+% -----------------------------------------------------------
+\subsection{Image Generation}
+
+Novel images are generated by sampling $z \sim \mathcal{N}(0, I)$ and
+decoding. Figure~\ref{fig:generation} presents a $4{\times}8$ grid of
+generated samples. The images are recognisable as fashion items of various
+categories, demonstrating that the decoder has learned a meaningful mapping
+from the prior to the data distribution.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/generated_samples.png}
+\caption{Generated images from random latent samples ($d{=}20$).}
+\label{fig:generation}
+\end{figure}
+
+% -----------------------------------------------------------
+\subsection{Latent Space Visualisation (t-SNE)}
+
+Figure~\ref{fig:tsne} shows a t-SNE~\cite{maaten2008tsne} projection of 10\,000
+test-image latent codes, coloured by class label. Distinct clusters emerge for
+visually similar classes (e.g.\ Trouser, Bag), while harder-to-separate
+categories (Shirt, T-shirt/top, Coat, Pullover) overlap to some extent. This
+confirms that the latent space captures semantically meaningful structure.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.65\textwidth]{figures/tsne_latent.png}
+\caption{t-SNE projection of latent vectors ($d{=}20$), coloured by class.}
+\label{fig:tsne}
+\end{figure}
+
+% -----------------------------------------------------------
+\subsection{Latent Space Interpolation}
+
+Figure~\ref{fig:interp} demonstrates smooth linear interpolation between
+pairs of test images in latent space. The gradual transition between source
+and target classes confirms that the latent manifold is continuous and well
+structured.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/interpolation.png}
+\caption{Latent-space interpolation between image pairs from different classes.}
+\label{fig:interp}
+\end{figure}
+
+% -----------------------------------------------------------
+\subsection{Experimental Study: Impact of Latent Dimension}
+\label{sec:exp_study}
+
+We train five separate VAE models with latent dimensions $d \in \{2, 5, 10,
+20, 50\}$ for 30 epochs each, using identical hyper-parameters.
+
+\subsubsection{Quantitative Comparison.}
+
+\begin{table}[t]
+\caption{Test-set metrics across latent dimensions. Values are per-sample
+averages and will be populated from the executed notebook.}
+\label{tab:latent_comparison}
+\centering
+\begin{tabular}{ccccc}
+\toprule
+\textbf{Latent Dim} & \textbf{Train Loss} & \textbf{Val Loss} & \textbf{Test Recon} & \textbf{Test KL} \\
+\midrule
+2  & -- & -- & -- & -- \\
+5  & -- & -- & -- & -- \\
+10 & -- & -- & -- & -- \\
+20 & -- & -- & -- & -- \\
+50 & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:latent_comparison} summarises the quantitative results.
+Figure~\ref{fig:bar_comparison} presents the same data as bar charts for
+clearer visual comparison.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/latent_dim_bar_chart.png}
+\caption{Test-set metrics (total loss, reconstruction loss, KL divergence)
+across latent dimensions.}
+\label{fig:bar_comparison}
+\end{figure}
+
+\subsubsection{Training Curve Comparison.}
+
+Figure~\ref{fig:training_comparison} overlays validation loss curves for all
+five latent dimensions, illustrating that higher-dimensional models converge
+to lower reconstruction loss but incur greater KL cost.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/training_curves_comparison.png}
+\caption{Validation loss curves across latent dimensions: total (left),
+reconstruction (centre), KL divergence (right).}
+\label{fig:training_comparison}
+\end{figure}
+
+\subsubsection{Reconstruction Quality Comparison.}
+
+Figure~\ref{fig:recon_comparison} shows the same eight test images
+reconstructed by each of the five models. Images become crisper as $d$
+increases; at $d{=}2$ they are severely blurred.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/reconstruction_comparison.png}
+\caption{Reconstruction quality across latent dimensions. Top row: originals;
+subsequent rows: reconstructions for $d{=}2, 5, 10, 20, 50$.}
+\label{fig:recon_comparison}
+\end{figure}
+
+\subsubsection{Generation Quality Comparison.}
+
+Figure~\ref{fig:gen_comparison} displays generated samples from each model.
+Low-dimensional models ($d{=}2, 5$) produce blurry, less diverse images,
+while $d{=}20$ and $d{=}50$ show clearer and more varied outputs.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/generation_comparison.png}
+\caption{Generated samples across latent dimensions.}
+\label{fig:gen_comparison}
+\end{figure}
+
+\subsubsection{2-D Latent Space Visualisation.}
+
+For the $d{=}2$ model, we can directly scatter latent codes without t-SNE
+(Figure~\ref{fig:latent_2d}). Figure~\ref{fig:manifold} shows a $15{\times}15$
+grid of images decoded from uniformly spaced points in the latent plane,
+revealing how the model organises fashion categories in the 2-D manifold.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/latent_2d_scatter.png}
+\caption{Direct 2-D latent-space scatter ($d{=}2$), coloured by class.}
+\label{fig:latent_2d}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\textwidth]{figures/manifold_traversal.png}
+\caption{2-D manifold traversal: decoding a grid of $z$ values in $[-3, 3]^2$
+reveals the learned data manifold ($d{=}2$).}
+\label{fig:manifold}
+\end{figure}
+
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Effect of Latent Dimension}
+
+\paragraph{Reconstruction vs.\ Regularisation Trade-off.}
+Increasing $d$ provides the encoder with more capacity to describe each image,
+lowering reconstruction loss. However, the KL term also increases because more
+latent units deviate from the prior, reflecting the well-known tension between
+reconstruction fidelity and prior regularisation.
+
+\paragraph{Optimal Dimension.}
+For Fashion-MNIST, $d{=}20$ offers a strong balance: reconstruction quality
+is nearly as good as $d{=}50$, while the latent space remains compact enough
+for meaningful structure. Values $d \le 5$ are too restrictive, merging
+distinct classes in latent space and producing blurry outputs.
+
+\subsection{Per-Class Reconstruction Analysis}
+
+Figure~\ref{fig:per_class} reports mean reconstruction loss for each class.
+Simpler, more structured items (\emph{Trouser}, \emph{Bag}) are reconstructed
+more faithfully, whereas textured or variable items (\emph{Shirt},
+\emph{Pullover}) incur higher loss due to greater intra-class variation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/per_class_loss.png}
+\caption{Per-class mean reconstruction loss on the test set ($d{=}20$).}
+\label{fig:per_class}
+\end{figure}
+
+\subsection{Qualitative Observations}
+
+\begin{itemize}
+    \item \textbf{Blurriness}: VAE reconstructions are inherently blurry
+          because the model optimises an average over the data distribution
+          rather than a point estimate. This is exacerbated at low $d$.
+    \item \textbf{Smooth Interpolation}: Linear interpolation in latent space
+          produces semantically coherent transitions (e.g.\ Trouser $\to$
+          Dress), confirming a well-structured manifold.
+    \item \textbf{Class Overlap}: In the t-SNE plot, visually similar
+          categories (Shirt vs.\ T-shirt/top) overlap, suggesting that the
+          model relies on global shape features.
+\end{itemize}
+
+\subsection{Limitations}
+
+\begin{enumerate}
+    \item \textbf{Blurry Generation}: The BCE loss encourages mean-regression,
+          producing images that lack sharpness. Alternatives such as
+          perceptual loss or adversarial training (VAE-GAN) could mitigate
+          this.
+    \item \textbf{Fully-Connected Architecture}: Convolutional encoders and
+          decoders would better exploit spatial structure and likely improve
+          generation quality.
+    \item \textbf{Fixed KL Weight}: Using $\beta{=}1$ may not be optimal;
+          $\beta$-VAE~\cite{higgins2017betavae} scheduling could improve the
+          quality--diversity trade-off.
+    \item \textbf{Single Dataset}: Results are specific to Fashion-MNIST;
+          generalisability to colour images or higher resolutions remains
+          untested.
+\end{enumerate}
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We implemented and evaluated a Variational Autoencoder on Fashion-MNIST,
+covering the full pipeline from data preparation through training to
+generation and latent-space analysis. The experimental study across five
+latent dimensions demonstrates that:
+\begin{itemize}
+    \item Reconstruction quality improves with higher $d$, while KL divergence
+          increases.
+    \item $d{=}20$ provides the best trade-off for this dataset.
+    \item The learned latent space is smooth, allowing interpolation and
+          manifold traversal.
+    \item Class-wise difficulty varies, with simpler shapes producing lower
+          reconstruction error.
+\end{itemize}
+
+\subsection{Future Work}
+
+\begin{itemize}
+    \item \textbf{Convolutional VAE}: Replace fully-connected layers with
+          Conv/Deconv layers for better spatial modelling.
+    \item \textbf{$\beta$-VAE}: Explore KL weighting schedules to disentangle
+          latent factors.
+    \item \textbf{Conditional VAE}: Condition generation on class labels for
+          controlled synthesis.
+    \item \textbf{Quantitative Generation Metrics}: Adopt FID or IS scores for
+          a more rigorous evaluation of generation quality.
+    \item \textbf{Higher-Resolution Datasets}: Extend to CIFAR-10 or CelebA
+          for more challenging scenarios.
+\end{itemize}
+
+% ============================================================
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}

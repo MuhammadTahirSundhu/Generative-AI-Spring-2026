@@ -1,0 +1,49 @@
+
+DATASET:
+- Original size: 9103 sentence pairs
+- After preprocessing: 6801 valid pairs
+- Train: 5440 (80.0%)
+- Validation: 680 (10.0%)
+- Test: 681 (10.0%)
+
+VOCABULARY:
+- English: 5387 unique words
+- Urdu: 6064 unique words
+
+MODEL ARCHITECTURE:
+- Type: Vanilla RNN Encoder-Decoder
+- Encoder: 1-layer RNN
+- Decoder: 1-layer RNN
+- Total parameters: 3,221,808
+
+OPTIMAL HYPERPARAMETERS (from Grid Search):
+- Embedding dimension: 128
+- Hidden dimension: 256
+- Number of layers: 1
+- Dropout: 0.3
+- Learning rate: 0.001
+- Batch size: 64
+
+TRAINING:
+- Epochs: 25
+- Best validation loss: 4.8448
+- Final training loss: 3.4481
+
+EVALUATION (TEST SET):
+- Greedy Decoding BLEU: 0.0069
+- Beam Search BLEU (k=3): 0.0205
+- Improvement: 195.77%
+
+KEY FINDINGS:
+1. Vanilla RNN can learn basic translation patterns
+2. Performance degrades significantly with longer sentences
+3. Beam search provides modest improvement over greedy decoding
+4. Fixed-size context vector is a major bottleneck
+5. Model struggles with rare words and complex structures
+
+RECOMMENDED IMPROVEMENTS:
+1. Add attention mechanism (most critical)
+2. Use LSTM/GRU instead of vanilla RNN
+3. Implement bidirectional encoder
+4. Increase dataset size
+5. Use subword tokenization (BPE)

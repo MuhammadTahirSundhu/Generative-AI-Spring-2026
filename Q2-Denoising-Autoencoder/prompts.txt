@@ -1,0 +1,60 @@
+================================================================================
+PROMPTS USED FOR QUESTION 2: IMAGE DENOISING USING DENOISING AUTOENCODER
+================================================================================
+
+PROMPT 1 — Initial Notebook Generation
+---------------------------------------
+"2 Question-2: Image Denoising using Denoising Autoencoder
+In many real-world imaging applications (medical imaging, surveillance systems,
+satellite imagery, and mobile photography), images are often corrupted by noise
+due to sensor limitations or transmission errors. In this task, students will
+design and implement a Denoising Autoencoder (DAE) capable of reconstructing
+clean images from noisy inputs.
+The dataset to be used for this task is the CIFAR-10 dataset.
+
+Tasks:
+1. Dataset Preparation - Load the CIFAR-10 dataset, normalize the images
+   appropriately, and prepare training, validation, and testing splits.
+2. Noise Injection - Artificially corrupt the training images using two types
+   of noise: Gaussian noise and Salt-and-pepper noise.
+3. Denoising Autoencoder Model Design - Design and implement a convolutional
+   denoising autoencoder consisting of encoder and decoder networks. Clearly
+   describe the architecture, bottleneck size, and activation functions used.
+4. Model Training - Train the denoising autoencoder to reconstruct clean images
+   from noisy inputs using an appropriate reconstruction loss function.
+5. Evaluation and Visualization - Evaluate the model using suitable
+   reconstruction metrics (e.g., MSE, PSNR, or SSIM). Present visualization
+   results showing: Original clean image, Noisy image, Reconstructed image.
+6. Experimental Study - Analyze how reconstruction performance changes with
+   different noise levels and different bottleneck sizes. Summarize results
+   in tables and figures and discuss observations.
+
+Instead make a .ipynb with proper and necessary graphs required."
+
+
+PROMPT 2 — GPU Support
+-----------------------
+"Write code for GPU as I will run your script on Kaggle."
+
+
+PROMPT 3 — LaTeX Report Generation
+------------------------------------
+"The Executed file is here. Now you have to make the research report according
+to the instructions:
+
+– A PDF report written in LaTeX using Overleaf, following the Springer's
+  LNCS paper format.
+– A plain text file (.txt) containing all the prompts used for each question.
+– Ensure that the code is well-structured with proper comments for each function.
+– Students must submit a research-style technical report prepared in LNCS format.
+  The report must include an abstract summarizing the objective, methodology,
+  dataset, and results; an introduction defining the denoising problem; a
+  methodology section describing preprocessing, model design, and training setup;
+  an experimental results section presenting quantitative evaluation and
+  comparisons; a discussion section including qualitative analysis and
+  limitations; and a conclusion summarizing findings and future work."
+
+
+================================================================================
+END OF PROMPTS
+================================================================================

@@ -40,6 +40,45 @@ Assignment#01/
     └── figures/                     ← save notebook plots here after execution
 ```
 
+
+
+# Q1: CycleGAN for Person Face Sketches
+
+This directory contains the Kaggle face-sketches translation implementation using PyTorch logic.
+The complete implementation, along with the required Flask simple user interface is in `notebook.ipynb`.
+
+## Instructions
+1. Download this notebook or open it in Google Colab.
+2. Upload your `kaggle.json` key or provide it when the cell asks, so it can automatically download the `almightyj/person-face-sketches` dataset.
+3. Run all cells to train the CycleGAN.
+4. During testing and UI step, it will generate a Flask `app.py` and run it via `ngrok` so you can use the Flask UI from your Colab notebook live!
+
+
+# Q2: English-to-Urdu Machine Translation (Transformer)
+
+This directory contains the standard "Attention is All You Need" implementation translated to English-to-Urdu translation pairs.
+The complete implementation is in `notebook.ipynb`, relying on the parallel Kaggle corpus.
+
+## Instructions
+1. Download this notebook or open it in Google Colab.
+2. Upload your `kaggle.json` key or provide it when the cell asks, so it can automatically download the `zainuddin123/parallel-corpus-for-english-urdu-language` corpus.
+3. Run all cells to process BPE tokenizers and train the model.
+4. It outputs your BLEU metrics using the `sacrebleu` library.
+
+
+# Q3: Vision Transformer vs CNN on CIFAR-10
+
+This directory contains three distinct model comparisons on CIFAR-10:
+1. Custom CNN
+2. Scratch Vision Transformer
+3. Pretrained Vision Transformer (ViT) via HuggingFace `timm`.
+
+## Instructions
+1. Download this notebook or open it in Google Colab.
+2. Run the cells as normal. CIFAR-10 automatically downloads through `torchvision.datasets`.
+3. Training loops emit visualizations, Loss/Acc curves, which should be saved into `figures/` recursively.
+
+
 ## How to Reproduce
 
 1. **Clone** the repository.
